@@ -6,6 +6,7 @@ import {
 	useRemoveBookmarkMutation,
 } from '@/state/internal/bookmarksApi';
 import { Product } from '@/types/pages/Products';
+import { getApiErrorMessage, isAuthError } from '@/utils/apiError';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -34,7 +35,12 @@ const BookmarkButton = ({
 	product: Product;
 	variant: 'light' | 'dark';
 }) => {
-	const { data: bookmarks } = useGetBookmarksQuery();
+	const {
+		data: bookmarks,
+		isSuccess: isBookmarksSuccess,
+		isError: isBookmarksError,
+		refetch: refetchBookmarks,
+	} = useGetBookmarksQuery();
 	const [addBookmark, { isLoading: isAdding }] = useAddBookmarkMutation();
 	const [removeBookmark, { isLoading: isRemoving }] =
 		useRemoveBookmarkMutation();
@@ -43,11 +49,26 @@ const BookmarkButton = ({
 		(entry) => entry.item.productId === product.productId,
 	);
 	const isBusy = isAdding || isRemoving;
+	const isBookmarkDisabled =
+		isBusy || (!isBookmarksSuccess && !isBookmarksError);
 	const count = product.bookmarkCount ?? 0;
 
 	const handlePress = async (e: GestureResponderEvent) => {
 		e.stopPropagation();
-		if (isBusy) return;
+		if (isBookmarkDisabled) return;
+		if (isBookmarksError) {
+			Alert.alert('Bookmark', 'Could not load bookmarks.', [
+				{ text: 'Cancel', style: 'cancel' },
+				{
+					text: 'Retry',
+					onPress: () => {
+						void refetchBookmarks();
+					},
+				},
+			]);
+			return;
+		}
+		if (!isBookmarksSuccess) return;
 		try {
 			if (existingBookmark) {
 				await removeBookmark(existingBookmark.bookmarkId).unwrap();
@@ -57,8 +78,16 @@ const BookmarkButton = ({
 					listingType: 'Marketplace',
 				}).unwrap();
 			}
-		} catch {
-			Alert.alert('Bookmark', 'Please sign in to bookmark products.');
+		} catch (err: unknown) {
+			Alert.alert(
+				'Bookmark',
+				isAuthError(err)
+					? 'Please sign in to bookmark products.'
+					: getApiErrorMessage(
+							err,
+							'Unable to update bookmark. Please check your connection and try again.',
+						),
+			);
 		}
 	};
 
@@ -71,7 +100,7 @@ const BookmarkButton = ({
 	return (
 		<TouchableOpacity
 			onPress={handlePress}
-			disabled={isBusy}
+			disabled={isBookmarkDisabled}
 			className="flex flex-row items-center gap-1 py-1 px-1.5"
 		>
 			<Ionicons

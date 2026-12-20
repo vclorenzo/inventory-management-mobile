@@ -52,6 +52,7 @@ export default function ForgotPassword() {
 	if (!loading && isLoggedIn) return <Redirect href="/" />;
 
 	async function onRequest() {
+		if (isRequesting) return;
 		setError(null);
 		setNotice(null);
 
@@ -106,7 +107,7 @@ export default function ForgotPassword() {
 	}
 
 	async function onConfirm() {
-		if (!email) return;
+		if (isConfirming || !email) return;
 		setError(null);
 		if (!validateReset()) return;
 
@@ -167,6 +168,7 @@ export default function ForgotPassword() {
 										value={code}
 										onChangeText={(text) => {
 											setCode(text);
+											if (error) setError(null);
 											if (resetErrors.code) {
 												setResetErrors((prev) => ({
 													...prev,
@@ -195,6 +197,7 @@ export default function ForgotPassword() {
 										value={password}
 										onChangeText={(text) => {
 											setPassword(text);
+											if (error) setError(null);
 											if (resetErrors.password) {
 												setResetErrors((prev) => ({
 													...prev,
@@ -223,6 +226,7 @@ export default function ForgotPassword() {
 										value={confirmPassword}
 										onChangeText={(text) => {
 											setConfirmPassword(text);
+											if (error) setError(null);
 											if (resetErrors.confirmPassword) {
 												setResetErrors((prev) => ({
 													...prev,
@@ -267,6 +271,7 @@ export default function ForgotPassword() {
 										value={emailInput}
 										onChangeText={(text) => {
 											setEmailInput(text);
+											if (error) setError(null);
 											if (emailError) setEmailError(undefined);
 										}}
 										keyboardType="email-address"

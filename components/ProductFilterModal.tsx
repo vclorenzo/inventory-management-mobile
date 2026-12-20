@@ -6,6 +6,7 @@ import { Product } from '@/types/pages/Products';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+	ActivityIndicator,
 	Modal,
 	ScrollView,
 	Text,
@@ -81,11 +82,17 @@ export function parseProductFilterParams(
 		params.sort === 'price_high' || params.sort === 'price_low'
 			? params.sort
 			: 'recent';
+	const quickCategory =
+		params.filter && params.filter !== 'All' ? [params.filter] : [];
+	const categories = normFilterList([
+		...parseCsvParam(params.category),
+		...quickCategory,
+	]);
 
 	return {
 		sort,
 		conditions: parseCsvParam(params.condition),
-		categories: parseCsvParam(params.category),
+		categories,
 		brands: parseCsvParam(params.brand),
 		minPrice: params.minPrice?.trim() ?? '',
 		maxPrice: params.maxPrice?.trim() ?? '',
@@ -112,9 +119,7 @@ export function buildProductQueryFromParams(
 	const sortOrder: ProductQueryParams['sortOrder'] =
 		filters.sort === 'price_low' ? 'asc' : 'desc';
 
-	const quickCategory =
-		params.filter && params.filter !== 'All' ? [params.filter] : [];
-	const categories = normFilterList([...filters.categories, ...quickCategory]);
+	const categories = normFilterList(filters.categories);
 	const brands = normFilterList(filters.brands);
 	const conditions = normFilterList(filters.conditions);
 
@@ -186,6 +191,9 @@ type CheckboxSectionProps = {
 	selected: string[];
 	onChange: (next: string[]) => void;
 	emptyHint: string;
+	isLoading?: boolean;
+	isError?: boolean;
+	onRetry?: () => void;
 };
 
 const CheckboxSection = ({
@@ -194,6 +202,9 @@ const CheckboxSection = ({
 	selected,
 	onChange,
 	emptyHint,
+	isLoading = false,
+	isError = false,
+	onRetry,
 }: CheckboxSectionProps) => {
 	const allSelected =
 		options.length > 0 && options.every((v) => selected.includes(v));
@@ -239,7 +250,31 @@ const CheckboxSection = ({
 
 			<View className="mt-2.5 rounded-xl border border-black-100/15 bg-white p-3 gap-2.5">
 				{options.length === 0 ? (
-					<Text className="text-xs font-rubik text-black-100">{emptyHint}</Text>
+					isLoading ? (
+						<View className="flex flex-row items-center gap-2 py-1">
+							<ActivityIndicator size="small" color="#0061FF" />
+							<Text className="text-xs font-rubik text-black-100">
+								Loading options…
+							</Text>
+						</View>
+					) : isError ? (
+						<View className="flex flex-row items-center justify-between gap-2 py-1">
+							<Text className="text-xs font-rubik text-red-600 flex-1">
+								Could not load filter options.
+							</Text>
+							{onRetry ? (
+								<TouchableOpacity onPress={onRetry}>
+									<Text className="text-xs font-rubik-medium text-primary-300">
+										Retry
+									</Text>
+								</TouchableOpacity>
+							) : null}
+						</View>
+					) : (
+						<Text className="text-xs font-rubik text-black-100">
+							{emptyHint}
+						</Text>
+					)
 				) : (
 					options.map((value) => {
 						const checked = selected.includes(value);
@@ -287,23 +322,36 @@ const ProductFilterModal = ({
 		}
 	}, [visible, initialFilters]);
 
-	const { data: marketplaceProducts = [] } = useGetProductsQuery(
+	const {
+		data: marketplaceProducts,
+		isLoading: isProductsLoading,
+		isError: isProductsError,
+		refetch: refetchProducts,
+	} = useGetProductsQuery(
 		{ marketplace: true },
 		{ skip: !visible },
 	);
 
+	const products = marketplaceProducts ?? [];
+	const hasCachedProducts = marketplaceProducts !== undefined;
+	const isFacetLoading = isProductsLoading && !hasCachedProducts;
+	const isFacetError = isProductsError && !hasCachedProducts;
+	const handleRetryProducts = () => {
+		void refetchProducts();
+	};
+
 	const conditionOptions = useAccumulatedFacetOptions(
-		marketplaceProducts,
+		products,
 		draft.conditions,
 		'condition',
 	);
 	const categoryOptions = useAccumulatedFacetOptions(
-		marketplaceProducts,
+		products,
 		draft.categories,
 		'productCategory',
 	);
 	const brandOptions = useAccumulatedFacetOptions(
-		marketplaceProducts,
+		products,
 		draft.brands,
 		'brand',
 	);
@@ -398,6 +446,9 @@ const ProductFilterModal = ({
 							setDraft((prev) => ({ ...prev, conditions }))
 						}
 						emptyHint="No conditions available yet."
+						isLoading={isFacetLoading}
+						isError={isFacetError}
+						onRetry={handleRetryProducts}
 					/>
 
 					{/* Price */}
@@ -437,6 +488,9 @@ const ProductFilterModal = ({
 							setDraft((prev) => ({ ...prev, categories }))
 						}
 						emptyHint="No categories available yet."
+						isLoading={isFacetLoading}
+						isError={isFacetError}
+						onRetry={handleRetryProducts}
 					/>
 
 					{/* Brand */}
@@ -446,6 +500,9 @@ const ProductFilterModal = ({
 						selected={draft.brands}
 						onChange={(brands) => setDraft((prev) => ({ ...prev, brands }))}
 						emptyHint="No brands available yet."
+						isLoading={isFacetLoading}
+						isError={isFacetError}
+						onRetry={handleRetryProducts}
 					/>
 				</ScrollView>
 

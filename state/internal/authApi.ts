@@ -45,7 +45,7 @@ export const authApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Auth"],
+      invalidatesTags: (_result, error) => (error ? [] : ["Auth"]),
     }),
     newPassword: builder.mutation<SignInResponse, NewPasswordRequest>({
       query: (body) => ({
@@ -53,7 +53,7 @@ export const authApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Auth"],
+      invalidatesTags: (_result, error) => (error ? [] : ["Auth"]),
     }),
     forgotPassword: builder.mutation<MessageResponse, ForgotPasswordRequest>({
       query: (body) => ({

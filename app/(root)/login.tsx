@@ -30,7 +30,7 @@ const INPUT_CLASS =
 export default function Login() {
 	const router = useRouter();
 	const params = useLocalSearchParams<{ error?: string }>();
-	const { refetch, loading, isLoggedIn } = useGlobalContext();
+	const { refetch, commitAuth, loading, isLoggedIn } = useGlobalContext();
 
 	const [signIn, { isLoading: isSignInLoading }] = useSignInMutation();
 	const [newPassword, { isLoading: isNewPasswordLoading }] =
@@ -80,8 +80,16 @@ export default function Login() {
 		if (!validateSignIn()) return;
 
 		try {
-			await signIn({ email: email.trim(), password }).unwrap();
-			await refetch();
+			const response = await signIn({
+				email: email.trim(),
+				password,
+			}).unwrap();
+			commitAuth(response.data);
+			try {
+				await refetch();
+			} catch {
+				// /auth/me enrichment is best-effort; sign-in response is authoritative.
+			}
 			router.replace('/');
 		} catch (err: unknown) {
 			if (isNewPasswordChallenge(err)) {
@@ -121,8 +129,15 @@ export default function Login() {
 		if (!validateNewPasswordStep()) return;
 
 		try {
-			await newPassword({ password: newPasswordValue }).unwrap();
-			await refetch();
+			const response = await newPassword({
+				password: newPasswordValue,
+			}).unwrap();
+			commitAuth(response.data);
+			try {
+				await refetch();
+			} catch {
+				// /auth/me enrichment is best-effort; new-password response is authoritative.
+			}
 			router.replace('/');
 		} catch (err: unknown) {
 			setError(

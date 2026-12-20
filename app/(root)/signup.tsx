@@ -101,6 +101,7 @@ export default function Signup() {
 	}
 
 	async function onSubmit() {
+		if (isSignUpLoading) return;
 		setError(null);
 		setInfo(null);
 		if (!validateSignUp()) return;
@@ -210,6 +211,7 @@ export default function Signup() {
 											value={code}
 											onChangeText={(text) => {
 												setCode(text);
+												if (error) setError(null);
 												if (codeError) setCodeError(undefined);
 											}}
 											keyboardType="number-pad"
@@ -281,6 +283,7 @@ export default function Signup() {
 											value={name}
 											onChangeText={(text) => {
 												setName(text);
+												if (error) setError(null);
 												if (fieldErrors.name) {
 													setFieldErrors((prev) => ({
 														...prev,
@@ -307,6 +310,7 @@ export default function Signup() {
 											value={email}
 											onChangeText={(text) => {
 												setEmail(text);
+												if (error) setError(null);
 												if (fieldErrors.email) {
 													setFieldErrors((prev) => ({
 														...prev,
@@ -361,6 +365,7 @@ export default function Signup() {
 																onPress={() => {
 																	setRole(option.value);
 																	setIsRoleDropdownOpen(false);
+																	if (error) setError(null);
 																	if (fieldErrors.role) {
 																		setFieldErrors((prev) => ({
 																			...prev,
@@ -402,6 +407,7 @@ export default function Signup() {
 											value={password}
 											onChangeText={(text) => {
 												setPassword(text);
+												if (error) setError(null);
 												if (fieldErrors.password) {
 													setFieldErrors((prev) => ({
 														...prev,
@@ -430,6 +436,7 @@ export default function Signup() {
 											value={confirmPassword}
 											onChangeText={(text) => {
 												setConfirmPassword(text);
+												if (error) setError(null);
 												if (fieldErrors.confirmPassword) {
 													setFieldErrors((prev) => ({
 														...prev,

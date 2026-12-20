@@ -6,6 +6,7 @@ import {
 } from '@/state/internal/bookmarksApi';
 import { useAddCartItemMutation } from '@/state/internal/cartApi';
 import { useGetProductByIdQuery } from '@/state/internal/productsApi';
+import { getApiErrorMessage, isAuthError } from '@/utils/apiError';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -39,12 +40,18 @@ const ProductDetails = () => {
 		data: product,
 		isLoading,
 		isError,
+		refetch: refetchProduct,
 	} = useGetProductByIdQuery(
 		{ id: id ?? '', marketplace: true },
 		{ skip: !id },
 	);
 
-	const { data: bookmarks } = useGetBookmarksQuery();
+	const {
+		data: bookmarks,
+		isSuccess: isBookmarksSuccess,
+		isError: isBookmarksError,
+		refetch: refetchBookmarks,
+	} = useGetBookmarksQuery();
 	const [addBookmark, { isLoading: isAddingBookmark }] =
 		useAddBookmarkMutation();
 	const [removeBookmark, { isLoading: isRemovingBookmark }] =
@@ -69,9 +76,24 @@ const ProductDetails = () => {
 
 	const bookmarkCount = product?.bookmarkCount ?? 0;
 	const isBookmarkBusy = isAddingBookmark || isRemovingBookmark;
+	const isBookmarkDisabled =
+		isBookmarkBusy || (!isBookmarksSuccess && !isBookmarksError);
 
 	const handleToggleBookmark = async () => {
-		if (!product || isBookmarkBusy) return;
+		if (!product || isBookmarkDisabled) return;
+		if (isBookmarksError) {
+			Alert.alert('Bookmark', 'Could not load bookmarks.', [
+				{ text: 'Cancel', style: 'cancel' },
+				{
+					text: 'Retry',
+					onPress: () => {
+						void refetchBookmarks();
+					},
+				},
+			]);
+			return;
+		}
+		if (!isBookmarksSuccess) return;
 		try {
 			if (existingBookmark) {
 				await removeBookmark(existingBookmark.bookmarkId).unwrap();
@@ -81,8 +103,16 @@ const ProductDetails = () => {
 					listingType: 'Marketplace',
 				}).unwrap();
 			}
-		} catch {
-			Alert.alert('Bookmark', 'Please sign in to bookmark products.');
+		} catch (err: unknown) {
+			Alert.alert(
+				'Bookmark',
+				isAuthError(err)
+					? 'Please sign in to bookmark products.'
+					: getApiErrorMessage(
+							err,
+							'Unable to update bookmark. Please check your connection and try again.',
+						),
+			);
 		}
 	};
 
@@ -94,8 +124,16 @@ const ProductDetails = () => {
 				quantity: 1,
 			}).unwrap();
 			Alert.alert('Cart', `${product.name} added to your cart.`);
-		} catch {
-			Alert.alert('Cart', 'Unable to add item to cart. Please sign in first.');
+		} catch (err: unknown) {
+			Alert.alert(
+				'Cart',
+				isAuthError(err)
+					? 'Please sign in to add items to your cart.'
+					: getApiErrorMessage(
+							err,
+							'Unable to add item to cart. Please check your connection and try again.',
+						),
+			);
 		}
 	};
 
@@ -124,14 +162,26 @@ const ProductDetails = () => {
 		return (
 			<SafeAreaView className="flex-1 bg-white items-center justify-center px-6">
 				<Text className="text-lg font-rubik-bold text-black-300 mb-3">
-					Product not found
+					{isError ? 'Could not load product' : 'Product not found'}
 				</Text>
-				<TouchableOpacity
-					onPress={handleBack}
-					className="bg-primary-300 px-6 py-3 rounded-full"
-				>
-					<Text className="text-white font-rubik-bold">Go Back</Text>
-				</TouchableOpacity>
+				<View className="flex flex-row items-center gap-3">
+					{isError ? (
+						<TouchableOpacity
+							onPress={() => {
+								void refetchProduct();
+							}}
+							className="bg-primary-300 px-6 py-3 rounded-full"
+						>
+							<Text className="text-white font-rubik-bold">Retry</Text>
+						</TouchableOpacity>
+					) : null}
+					<TouchableOpacity
+						onPress={handleBack}
+						className="bg-primary-300 px-6 py-3 rounded-full"
+					>
+						<Text className="text-white font-rubik-bold">Go Back</Text>
+					</TouchableOpacity>
+				</View>
 			</SafeAreaView>
 		);
 	}
@@ -383,7 +433,7 @@ const ProductDetails = () => {
 			<View className="absolute bottom-0 inset-x-0 bg-white border-t border-black-100/10 px-5 py-4 flex flex-row items-center gap-4">
 				<TouchableOpacity
 					onPress={handleToggleBookmark}
-					disabled={isBookmarkBusy}
+					disabled={isBookmarkDisabled}
 					className="flex flex-row items-center gap-1.5 px-3 py-2.5 rounded-lg border border-black-100/20"
 				>
 					<Ionicons

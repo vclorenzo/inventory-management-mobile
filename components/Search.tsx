@@ -18,6 +18,7 @@ const Search = () => {
 	const currentFilters = useMemo(
 		() => parseProductFilterParams(params),
 		[
+			params.filter,
 			params.sort,
 			params.condition,
 			params.category,
@@ -41,6 +42,7 @@ const Search = () => {
 
 	const handleApplyFilters = (next: ProductFilterState) => {
 		router.setParams({
+			filter: '',
 			sort: next.sort !== 'recent' ? next.sort : '',
 			condition: next.conditions.join(','),
 			category: next.categories.join(','),

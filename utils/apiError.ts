@@ -28,3 +28,8 @@ export function isNewPasswordChallenge(error: unknown): boolean {
 		error.data.challenge === 'NEW_PASSWORD_REQUIRED'
 	);
 }
+
+/** True when an API error indicates an authentication or authorization failure. */
+export function isAuthError(error: unknown): boolean {
+	return isRecord(error) && (error.status === 401 || error.status === 403);
+}

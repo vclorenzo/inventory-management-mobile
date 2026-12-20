@@ -1,4 +1,4 @@
-import { Slot } from 'expo-router';
+import { Redirect, Slot, usePathname } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,6 +6,7 @@ import { useGlobalContext } from '@/lib/global-provider';
 
 export default function AppLayout() {
 	const { loading, isLoggedIn } = useGlobalContext();
+	const pathname = usePathname();
 
 	if (loading) {
 		return (
@@ -15,9 +16,10 @@ export default function AppLayout() {
 		);
 	}
 
-	// if (!isLoggedIn) {
-	// 	return <Redirect href="/login" />;
-	// }
+	const PUBLIC_ROUTES = ['/login', '/signup', '/forgot-password'];
+	if (!isLoggedIn && !PUBLIC_ROUTES.includes(pathname)) {
+		return <Redirect href="/login" />;
+	}
 
 	return <Slot />;
 }

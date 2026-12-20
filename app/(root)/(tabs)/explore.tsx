@@ -1,12 +1,15 @@
 import { Card } from '@/components/Cards';
 import Filters from '@/components/Filters';
 import NoResults from '@/components/NoResults';
+import {
+	buildProductQueryFromParams,
+	ProductFilterRouteParams,
+} from '@/components/ProductFilterModal';
 import Search from '@/components/Search';
 import icons from '@/constants/icons';
-import { getProperties } from '@/lib/api';
-import { useFetch } from '@/lib/useFetch';
+import { useGetProductsQuery } from '@/state/internal/productsApi';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 import {
 	ActivityIndicator,
 	FlatList,
@@ -18,32 +21,33 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Explore() {
-	const params = useLocalSearchParams<{ query?: string; filter?: string }>();
+	const params = useLocalSearchParams<ProductFilterRouteParams>();
 
-	const {
-		data: properties,
-		loading,
-		refetch,
-	} = useFetch({
-		fn: getProperties,
-		params: { filter: params.filter!, query: params.query!, limit: 20 },
-		skip: true,
-	});
+	const productQueryParams = useMemo(
+		() => buildProductQueryFromParams(params, 20),
+		[
+			params.query,
+			params.filter,
+			params.sort,
+			params.condition,
+			params.category,
+			params.brand,
+			params.minPrice,
+			params.maxPrice,
+		],
+	);
 
-	useEffect(() => {
-		refetch({ filter: params.filter!, query: params.query!, limit: 6 });
-	}, [params.filter, params.query]);
-
-	const dummyArray = [];
+	const { data: products, isLoading: loading } =
+		useGetProductsQuery(productQueryParams);
 
 	const handleCardPress = (id: string) => {
-		router.push(`/properties/${id}`);
+		router.push({ pathname: '/products/[id]', params: { id } });
 	};
 
 	return (
 		<SafeAreaView className="bg-white h-full">
 			<FlatList
-				data={properties}
+				data={products}
 				ListEmptyComponent={
 					loading ? (
 						<ActivityIndicator
@@ -55,9 +59,9 @@ export default function Explore() {
 					)
 				}
 				renderItem={({ item }) => (
-					<Card item={item} onPress={() => handleCardPress(item.$id)} />
+					<Card item={item} onPress={() => handleCardPress(item.productId)} />
 				)}
-				keyExtractor={(item) => item.$id}
+				keyExtractor={(item) => item.productId}
 				numColumns={2}
 				contentContainerClassName="pb-32"
 				columnWrapperClassName="flex gap-5 px-5"
@@ -71,7 +75,7 @@ export default function Explore() {
 								<Image source={icons.backArrow} className="size-5" />
 							</TouchableOpacity>
 							<Text className="text-base mr-2 text-center font-rubik-medium text-black-300">
-								Search for Your Ideal Home
+								Search for Products
 							</Text>
 							<Image source={icons.bell} className="w-6 h-6" />
 						</View>
@@ -79,7 +83,7 @@ export default function Explore() {
 						<View className="mt-5">
 							<Filters />
 							<Text className="text-xl font-rubik-bold text-black-300 mt-5">
-								Found {properties?.length} Properties
+								Found {products?.length ?? 0} Products
 							</Text>
 						</View>
 					</View>

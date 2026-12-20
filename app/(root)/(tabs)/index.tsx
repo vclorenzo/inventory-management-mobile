@@ -1,13 +1,16 @@
 import { Card, FeaturedCard } from '@/components/Cards';
 import Filters from '@/components/Filters';
 import NoResults from '@/components/NoResults';
+import {
+	buildProductQueryFromParams,
+	ProductFilterRouteParams,
+} from '@/components/ProductFilterModal';
 import Search from '@/components/Search';
 import icons from '@/constants/icons';
-import { getLatestProperties, getProperties } from '@/lib/api';
 import { useGlobalContext } from '@/lib/global-provider';
-import { useFetch } from '@/lib/useFetch';
+import { useGetProductsQuery } from '@/state/internal/productsApi';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 import {
 	ActivityIndicator,
 	FlatList,
@@ -20,37 +23,39 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Index() {
 	const { user } = useGlobalContext();
-	const params = useLocalSearchParams<{ query?: string; filter?: string }>();
+	const params = useLocalSearchParams<ProductFilterRouteParams>();
 
-	const { data: latestProperties, loading: lastestPropertiesLoading } =
-		useFetch({
-			fn: getLatestProperties,
+	const { data: featuredProducts, isLoading: featuredLoading } =
+		useGetProductsQuery({
+			marketplace: true,
+			limit: 5,
 		});
 
-	const {
-		data: properties,
-		loading,
-		refetch,
-	} = useFetch({
-		fn: getProperties,
-		params: { filter: params.filter!, query: params.query!, limit: 6 },
-		skip: true,
-	});
+	const productQueryParams = useMemo(
+		() => buildProductQueryFromParams(params, 6),
+		[
+			params.query,
+			params.filter,
+			params.sort,
+			params.condition,
+			params.category,
+			params.brand,
+			params.minPrice,
+			params.maxPrice,
+		],
+	);
 
-	useEffect(() => {
-		refetch({ filter: params.filter!, query: params.query!, limit: 6 });
-	}, [params.filter, params.query]);
-
-	const dummyArray = [];
+	const { data: products, isLoading: loading } =
+		useGetProductsQuery(productQueryParams);
 
 	const handleCardPress = (id: string) => {
-		router.push(`/properties/${id}`);
+		router.push({ pathname: '/products/[id]', params: { id } });
 	};
 
 	return (
 		<SafeAreaView className="bg-white h-full">
 			<FlatList
-				data={properties}
+				data={products}
 				ListEmptyComponent={
 					loading ? (
 						<ActivityIndicator
@@ -62,9 +67,9 @@ export default function Index() {
 					)
 				}
 				renderItem={({ item }) => (
-					<Card item={item} onPress={() => handleCardPress(item.$id)} />
+					<Card item={item} onPress={() => handleCardPress(item.productId)} />
 				)}
-				keyExtractor={(item) => item.$id}
+				keyExtractor={(item) => item.productId}
 				numColumns={2}
 				contentContainerClassName="pb-32"
 				columnWrapperClassName="flex gap-5 px-5"
@@ -99,23 +104,23 @@ export default function Index() {
 									</Text>
 								</TouchableOpacity>
 							</View>
-							{lastestPropertiesLoading ? (
+							{featuredLoading ? (
 								<ActivityIndicator
 									size={'large'}
 									className="text-primary-300"
 								/>
-							) : !latestProperties || latestProperties.length === 0 ? (
+							) : !featuredProducts || featuredProducts.length === 0 ? (
 								<NoResults />
 							) : (
 								<FlatList
-									data={latestProperties}
+									data={featuredProducts}
 									renderItem={({ item }) => (
 										<FeaturedCard
 											item={item}
-											onPress={() => handleCardPress(item.$id)}
+											onPress={() => handleCardPress(item.productId)}
 										/>
 									)}
-									keyExtractor={(item) => item.$id}
+									keyExtractor={(item) => item.productId}
 									horizontal
 									bounces={false}
 									showsHorizontalScrollIndicator={false}

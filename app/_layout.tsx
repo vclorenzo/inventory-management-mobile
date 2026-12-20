@@ -1,4 +1,5 @@
 import { GlobalProvider } from '@/lib/global-provider';
+import StoreProvider from '@/state/redux';
 import { useFonts } from 'expo-font';
 import { SplashScreen, Stack } from 'expo-router';
 import { useEffect } from 'react';
@@ -22,8 +23,10 @@ export default function RootLayout() {
 
 	if (!fontsLoaded) return null;
 	return (
-		<GlobalProvider>
-			<Stack screenOptions={{ headerShown: false }} />
-		</GlobalProvider>
+		<StoreProvider>
+			<GlobalProvider>
+				<Stack screenOptions={{ headerShown: false }} />
+			</GlobalProvider>
+		</StoreProvider>
 	);
 }

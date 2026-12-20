@@ -1,7 +1,10 @@
 import { settings } from '@/constants/data';
 import icons from '@/constants/icons';
-import { logout } from '@/lib/api';
 import { useGlobalContext } from '@/lib/global-provider';
+import { api } from '@/state/api';
+import { useSignOutMutation } from '@/state/internal/authApi';
+import { useAppDispatch } from '@/state/redux';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import {
 	Alert,
@@ -44,14 +47,17 @@ const SettingsItem = ({
 );
 
 const Profile = () => {
-	const { user, refetch } = useGlobalContext();
+	const { user } = useGlobalContext();
+	const router = useRouter();
+	const dispatch = useAppDispatch();
+	const [signOut] = useSignOutMutation();
 
 	const handleLogout = async () => {
-		const result = await logout();
-		if (result) {
-			Alert.alert('Success', 'You have been logged out successfully');
-			refetch();
-		} else {
+		try {
+			await signOut().unwrap();
+			dispatch(api.util.resetApiState());
+			router.replace('/login');
+		} catch {
 			Alert.alert('Error', 'An error occurred while logging out');
 		}
 	};
